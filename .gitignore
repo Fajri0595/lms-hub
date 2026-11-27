@@ -1,0 +1,9 @@
+# Backend Google Apps Script (lokal saja, tidak di-push ke GitHub)
+backend/
+.clasp.json
+
+# Lainnya
+.vercel/
+node_modules/
+.env
+.env.*
