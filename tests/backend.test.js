@@ -35,6 +35,18 @@ const bad = (r, code) => { assert.ok(!r.ok, 'harap gagal'); if (code) assert.str
     const e2 = makeEnv({ props: { SPREADSHEET_ID: 's', GOOGLE_CLIENT_ID: 'LAIN.apps.googleusercontent.com', ROOT_FOLDER_ID: 'folder1' } }); e2.run('setupAwal()'); e2.run('buatAdminPertama("admin@lms.id","A")');
     bad(await e2.call('auth.login', { credential: cred('admin@lms.id') }), 'UNAUTHENTICATED');
   });
+  await T('bootstrap otomatis Admin pertama dari pemilik Spreadsheet & bypass cache Profiles basi', async () => {
+    const eb = makeEnv({ owner: 'pemilik@gmail.com', props: { SPREADSHEET_ID: 'sb', GOOGLE_CLIENT_ID: 'cid-test.apps.googleusercontent.com', ROOT_FOLDER_ID: 'folder1' } });
+    eb.run('setupAwal()');
+    const d0 = ok(await eb.call('auth.login', { credential: cred('pemilik@gmail.com'), role: 'student' }));
+    assert.strictEqual(d0.user.role, 'admin');
+    // Tambah baris langsung di Sheet (tanpa menyentuh CacheX) & tanpa kolom id/status → tetap bisa login
+    const sh = eb.store.sheets.get('Profiles'), rn = sh.getLastRow() + 1;
+    sh.getRange(rn, 1, 1, 13).setValues([['', 'Manual Siswa', 'manual@gmail.com', 'Siswa', '', 'X-1', '', '', '', '', '', '', '']]);
+    const dm = ok(await eb.call('auth.login', { credential: cred('manual@gmail.com') }));
+    assert.strictEqual(dm.user.role, 'student');
+    assert.ok(dm.user.id.length > 10);
+  });
   await T('token dimodifikasi / tanpa token ditolak', async () => {
     bad(await call('boot', {}, adm.slice(0, -3) + 'abc'), 'UNAUTHENTICATED'); bad(await call('boot', {}, ''), 'UNAUTHENTICATED');
   });

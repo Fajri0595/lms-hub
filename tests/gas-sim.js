@@ -39,7 +39,8 @@ function makeEnv(opts = {}) {
   const ss = {
     getSheetByName: n => store.sheets.get(n) || null,
     insertSheet: n => { const s = new Sheet(n); store.sheets.set(n, s); return s; },
-    getSheets: () => [...store.sheets.values()], deleteSheet: s => store.sheets.delete(s.name)
+    getSheets: () => [...store.sheets.values()], deleteSheet: s => store.sheets.delete(s.name),
+    getOwner: () => (opts.owner ? { getEmail: () => opts.owner } : null)
   };
 
   /* ---------- Cache ---------- */

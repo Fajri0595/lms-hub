@@ -4,7 +4,7 @@
  * Script Properties satu pintu, kunci, log, utilitas.
  * Tidak ada HtmlService / google.script.run: backend ini murni JSON API.
  */
-var APP = { name: 'LMS HUB', version: '1.0.0', tz: 'Asia/Jakarta', sessionHours: 12 };
+var APP = { name: 'LMS HUB', version: '1.0.1', tz: 'Asia/Jakarta', sessionHours: 12 };
 
 /* ------------------------------------------------------------------ */
 /* Script Properties — SATU PINTU (rahasia tidak pernah di kode/Sheets) */

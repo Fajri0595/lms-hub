@@ -30,11 +30,15 @@ async function logout(msg, silent) {
   clearSession(); showLogin(msg);
 }
 async function applyLogin(d) {
-  API.token = d.token || API.token; S.user = d.user; S.boot = d.boot; saveSession(); startApp();
+  API.token = d.token || API.token; S.user = d.user; S.boot = d.boot; if (d.user && d.user.role) { LOGIN_ROLE = d.user.role; LS.set('lms_role', LOGIN_ROLE); } saveSession(); startApp();
 }
 
 /* ---------- login Google ---------- */
-let LOGIN_ROLE = 'student';
+let LOGIN_ROLE = LS.get('lms_role') || 'student', ROLE_PICKED = false;
+function setLoginRole(r, picked) {
+  LOGIN_ROLE = r; ROLE_PICKED = !!picked;
+  $$('#roles button').forEach(x => x.classList.toggle('on', x.dataset.r === r));
+}
 function loadGIS() {
   return new Promise((res, rej) => {
     if (window.google && google.accounts) return res();
@@ -53,9 +57,11 @@ async function showLogin(msg) {
   <div id="gbtn" style="min-height:44px;display:flex;justify-content:center"><div class="skel" style="width:260px;height:44px"></div></div>
   <div class="notice mt">${icon('shield', 'sm')}<span>Gunakan email Google yang didaftarkan Administrator. <b>Pendaftaran mandiri ditiadakan.</b></span></div>
   <div id="emerg"></div></div></div></div>`;
-  $$('#roles button').forEach(b => b.onclick = () => { LOGIN_ROLE = b.dataset.r; $$('#roles button').forEach(x => x.classList.toggle('on', x === b)); });
+  $$('#roles button').forEach(b => b.onclick = () => { setLoginRole(b.dataset.r, true); LS.set('lms_role', LOGIN_ROLE); });
+  ROLE_PICKED = false;
   try {
     const pub = await API.call('auth.config', {}); LS.set('lms_pub', pub); if ($('#lg-name')) $('#lg-name').textContent = pub.app;
+    if (pub.hasAdmin === false && !ROLE_PICKED) setLoginRole('admin', false);
     await loadGIS(); if (!pub.clientId) throw new Error('Google Client ID belum diisi di Script Properties (lihat panduan).');
     google.accounts.id.initialize({ client_id: pub.clientId, callback: onCredential, auto_select: false, ux_mode: 'popup' });
     $('#gbtn').innerHTML = ''; google.accounts.id.renderButton($('#gbtn'), { theme: 'outline', size: 'large', width: 300, text: 'signin_with', shape: 'pill', logo_alignment: 'left', locale: 'id' });
@@ -64,8 +70,12 @@ async function showLogin(msg) {
 }
 async function onCredential(resp) {
   $('#login-msg').innerHTML = `<div class="notice mb">${icon('clock', 'sm')}<span>Memverifikasi akun Anda…</span></div>`;
-  try { const d = await API.call('auth.login', { credential: resp.credential, role: LOGIN_ROLE, ua: navigator.userAgent.slice(0, 100) }, { retry: 0 }); await applyLogin(d); }
-  catch (e) { $('#login-msg').innerHTML = `<div class="notice err mb" role="alert">${icon('warn', 'sm')}<span>${esc(e.message)}</span></div>`; }
+  try { const d = await API.call('auth.login', { credential: resp.credential, role: ROLE_PICKED ? LOGIN_ROLE : '', ua: navigator.userAgent.slice(0, 100) }, { retry: 0 }); await applyLogin(d); }
+  catch (e) {
+    const m = /terdaftar sebagai (Admin|Tutor|Siswa)/i.exec(e.message || '');
+    if (m) { const map = { admin: 'admin', tutor: 'educator', siswa: 'student' }; const r = map[m[1].toLowerCase()]; if (r) { setLoginRole(r, false); LS.set('lms_role', r); } }
+    $('#login-msg').innerHTML = `<div class="notice err mb" role="alert">${icon('warn', 'sm')}<span>${esc(e.message)}</span></div>`;
+  }
 }
 function emergencyModal() {
   modal({ title: 'Akses darurat Admin', body: `<label class="f">Email Admin<input type="email" id="em-e"></label><label class="f">Kode darurat<input type="password" id="em-p" autocomplete="off"></label><p class="small muted">Hanya untuk saat Google Sign-In bermasalah. Percobaan salah dibatasi.</p>`, actions: [{ label: 'Batal', close: 1 }, { label: 'Masuk', cls: 'primary', run: async m => { const d = await API.call('auth.emergency', { email: m.$('#em-e').value, pass: m.$('#em-p').value }, { retry: 0 }); await applyLogin(d); } }] });

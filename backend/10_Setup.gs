@@ -10,7 +10,8 @@ function isiPengaturan() {
   var nilai = {
     SPREADSHEET_ID: 'GANTI_DENGAN_ID_SPREADSHEET',
     GOOGLE_CLIENT_ID: 'GANTI_DENGAN_CLIENT_ID.apps.googleusercontent.com',
-    ROOT_FOLDER_ID: ''                      // kosongkan → dibuat otomatis oleh setupAwal()
+    ADMIN_EMAIL: 'GANTI_DENGAN_EMAIL_ADMIN', // opsional: kosongkan agar otomatis memakai pemilik Spreadsheet
+    ROOT_FOLDER_ID: ''                       // kosongkan → dibuat otomatis oleh setupAwal()
     // FONNTE_TOKEN: 'isi-bila-memakai-WhatsApp'   (boleh juga diisi dari menu Konfigurasi di aplikasi)
   };
   Object.keys(nilai).forEach(function (k) {
@@ -50,9 +51,11 @@ function setupAwal() {
   var seed = { nama_lembaga: 'LMS HUB', tagline: 'Pusat pembelajaran terpadu', kkm: '70', pre_kkm: '60', wa_aktif: '1', email_aktif: '1', wa_admin: '', alamat: '', kepala: '' };
   Object.keys(seed).forEach(function (k) { if (!Repo.byId('Config', k)) Repo.insert('Config', { key: k, value: seed[k], updated_at: now_() }); });
   if (!Repo.byId('DE_Nomor', 'SERT')) Repo.insert('DE_Nomor', { kode: 'SERT', format: '{URUT}/{KODE}/{BULAN}/{TAHUN}', tahun: new Date().getFullYear(), urut: 0 });
-  // 5. Trigger
+  // 5. Admin pertama otomatis (bila ADMIN_EMAIL diisi atau pemilik Spreadsheet terdeteksi)
+  if (ensureFirstAdmin_()) log.push('+ Admin pertama siap');
+  // 6. Trigger
   log.push(pasangTrigger());
-  Logger.log(log.join('\n') + '\n\nSelanjutnya: buatAdminPertama("emailanda@gmail.com","Nama Anda") lalu Deploy sebagai Aplikasi Web.');
+  Logger.log(log.join('\n') + '\n\nSelanjutnya: Deploy sebagai Aplikasi Web lalu masuk dengan Google.');
   return log;
 }
 
@@ -67,9 +70,16 @@ function keepWarm() { try { Repo.all('Profiles'); Repo.all('Courses'); Conf.all(
 
 function buatAdminPertama(email, nama) {
   _PROPS = null;
-  email = lc_(email); must_(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Email tidak valid.');
+  if (!email) {
+    var own = ownerInfo_();
+    email = own.email;
+    nama = nama || own.name;
+  }
+  email = lc_(email); must_(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Email tidak valid. Isi ADMIN_EMAIL di Script Properties atau panggil buatAdminPertama("email@gmail.com", "Nama").');
+  setProp_('ADMIN_EMAIL', email);
+  Repo.fresh('Profiles');
   var ex = Repo.find('Profiles', function (r) { return lc_(r.email) === email; });
-  if (ex) { Repo.update('Profiles', ex.id, { role: 'admin', status: 'Aktif' }); Logger.log('Diubah menjadi Admin: ' + email); return; }
+  if (ex) { ex = repairProfile_(ex, nama); Repo.update('Profiles', ex.id, { role: 'admin', status: 'Aktif' }); Logger.log('Diubah menjadi Admin: ' + email); return; }
   var row = Repo.insert('Profiles', { name: nama || 'Administrator', email: email, role: 'admin', subject: 'Umum', class_name: '', teacher_id: '', phone: '', whatsapp: '', status: 'Aktif', wa_optout: '' });
   CRM.syncOne(row);
   Logger.log('Admin pertama dibuat: ' + email + '. Masuk lewat tombol "Masuk dengan Google".');

@@ -58,7 +58,7 @@ var Repo = {
       if (last < 2) return [];
       var vals = sh.getRange(2, 1, last - 1, hdr.length).getValues(), out = [];
       for (var i = 0; i < vals.length; i++) {
-        if (vals[i][0] === '' && vals[i][1] === '') continue;
+        if (vals[i][0] === '' && vals[i][1] === '' && vals[i][2] === '') continue;
         out.push(self._coerce(name, hdr, vals[i], i + 2));
       }
       return out;
@@ -70,6 +70,7 @@ var Repo = {
   byId: function (name, id) { var k = KEYCOL[name] || 'id'; id = String(id); return this.find(name, function (r) { return String(r[k]) === id; }); },
   where: function (name, pred) { return this.all(name).filter(pred); },
   _touch: function (name) { delete _ROWS[name]; bump_('T_' + name); },
+  fresh: function (name) { this._touch(name); return this.all(name); },
   _toRow: function (name, o) {
     return SCHEMA[name].map(function (k) { var v = o[k]; if (v === undefined || v === null) return ''; if (typeof v === 'object') return JSON.stringify(v); return v; });
   },
