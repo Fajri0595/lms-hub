@@ -1,0 +1,3 @@
+const QR=require('../frontend/js/qr.js'),fs=require('fs');
+const urls=['https://a.id/#/verifikasi/ABCDEFGHIJ0123456789','https://username.github.io/lms-hub/#/verifikasi/0F3A9C1B7D2E4A5C6B8D','x'.repeat(100)+'https://zz.id/'+'y'.repeat(60)];
+urls.forEach((u,i)=>{const m=QR.encode(u),n=m.length,s=10,b=4,W=(n+2*b)*s;let out='P1\n'+W+' '+W+'\n';for(let y=0;y<W;y++){let row=[];for(let x=0;x<W;x++){const mx=Math.floor(x/s)-b,my=Math.floor(y/s)-b;row.push(mx>=0&&my>=0&&mx<n&&my<n&&m[my][mx]?1:0)}out+=row.join(' ')+'\n'}fs.writeFileSync('/tmp/qr'+i+'.pbm',out);fs.writeFileSync('/tmp/qr'+i+'.txt',u)});
