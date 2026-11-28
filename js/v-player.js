@@ -25,8 +25,8 @@ Views.learn = {
     if (!cur) { cur = flat.find(u => !st.by[u.id].done && !st.by[u.id].locked) || flat[flat.length - 1]; history.replaceState(null, '', `#/learn/${course.id}/${cur.id}`); }
     const idx = flat.indexOf(cur), info = st.by[cur.id], chs = L.chapters(course.id);
     v.innerHTML = `<div class="player"><aside class="curr" aria-label="Kurikulum"><header><div class="row between"><div><b class="serif" style="color:var(--primary)">${esc(course.title)}</b><div class="xs muted">${esc(course.author_name)}</div></div><button class="iconbtn curr-toggle" id="curr-x" aria-label="Tutup">${icon('x')}</button></div><div class="progress mt"><i style="width:${st.pct}%"></i></div><div class="xs muted" style="margin-top:.3rem">${st.done}/${st.total} unit · ${st.pct}%</div></header>
-    ${chs.map(ch => `<div class="chap"><button data-chap="${esc(ch.id || ch.title)}" aria-expanded="true"><span>${esc(ch.title)}</span>${icon('chevd', 'sm')}</button><div data-chapbody="${esc(ch.id || ch.title)}">${ch.units.map(u => { const i = st.by[u.id], cls = i.done ? 'done' : i.status === 'Menunggu Review' ? 'wait' : i.status === 'Perlu Revisi' ? 'rev' : ''; return `<a class="unit ${u.id === cur.id ? 'on' : ''} ${cls} ${i.locked ? 'lock' : ''}" href="#/learn/${course.id}/${u.id}" data-u="${u.id}" ${i.locked ? `data-lock="${esc(i.reason)}"` : ''}><span class="st">${i.done ? icon('check', 'sm') : i.locked ? icon('lock', 'sm') : i.status === 'Menunggu Review' ? icon('clock', 'sm') : ''}</span><span class="grow"><span style="display:block">${esc(u.title)}</span><span class="xs muted">${L.typeLabel(u.type)} · ${esc(u.duration)}</span></span></a>`; }).join('')}</div></div>`).join('')}</aside>
-    <section class="stage" id="stage"><div class="uh"><div><button class="btn sm ghost curr-toggle" id="curr-open">${icon('list', 'sm')} Kurikulum</button><div class="xs muted" style="margin-top:.4rem">${esc(cur.chapter || 'Umum')} · Unit ${idx + 1} dari ${flat.length}</div><h2>${esc(cur.title)}</h2></div><div class="row wrap"><span class="badge navy">${L.typeLabel(cur.type)}</span>${staff ? '<span class="badge warn">Mode pratinjau</span>' : ''}<span id="study-slot"></span></div></div><div id="unit-body"></div><div class="row between mt" style="margin-top:2rem;border-top:1px solid var(--line);padding-top:1rem"><button class="btn ghost" id="u-prev" ${idx === 0 ? 'disabled' : ''}>${icon('arl', 'sm')} Sebelumnya</button><button class="btn primary" id="u-next" ${idx === flat.length - 1 ? 'disabled' : ''}>Berikutnya ${icon('arr', 'sm')}</button></div></section></div>`;
+    ${chs.map(ch => `<div class="chap"><button data-chap="${esc(ch.id || ch.title)}" aria-expanded="true"><span>${esc(ch.title)}</span>${icon('chevd', 'sm')}</button><div data-chapbody="${esc(ch.id || ch.title)}">${ch.units.map(u => { const i = st.by[u.id], cls = i.done ? 'done' : i.status === 'Menunggu Review' ? 'wait' : i.status === 'Perlu Revisi' ? 'rev' : '', tx = L.typeTax(u.type); return `<a class="unit tax-${tx} ${u.id === cur.id ? 'on' : ''} ${cls} ${i.locked ? 'lock' : ''}" href="#/learn/${course.id}/${u.id}" data-u="${u.id}" ${i.locked ? `data-lock="${esc(i.reason)}"` : ''}><span class="st">${i.done ? icon('check', 'sm') : i.locked ? icon('lock', 'sm') : i.status === 'Menunggu Review' ? icon('clock', 'sm') : ''}</span><span class="grow"><span style="display:block">${esc(u.title)}</span><span class="xs muted"><span class="tax-dot tax-${tx}" aria-hidden="true"></span>${L.typeLabel(u.type)} · ${esc(u.duration)}</span></span></a>`; }).join('')}</div></div>`).join('')}</aside>
+    <section class="stage" id="stage"><div class="uh"><div><button class="btn sm ghost curr-toggle" id="curr-open">${icon('list', 'sm')} Kurikulum</button><div class="xs muted" style="margin-top:.4rem">${esc(cur.chapter || 'Umum')} · Unit ${idx + 1} dari ${flat.length}</div><h2>${esc(cur.title)}</h2></div><div class="row wrap"><span class="badge tax-${L.typeTax(cur.type)}">${L.typeLabel(cur.type)}</span>${staff ? '<span class="badge warn">Mode pratinjau</span>' : ''}<span id="study-slot"></span></div></div><div id="unit-body"></div><div class="row between mt" style="margin-top:2rem;border-top:1px solid var(--line);padding-top:1rem"><button class="btn ghost" id="u-prev" ${idx === 0 ? 'disabled' : ''}>${icon('arl', 'sm')} Sebelumnya</button><button class="btn primary" id="u-next" ${idx === flat.length - 1 ? 'disabled' : ''}>Berikutnya ${icon('arr', 'sm')}</button></div></section></div>`;
     $('#curr-open').onclick = () => document.body.classList.add('curr-open'); $('#curr-x').onclick = () => document.body.classList.remove('curr-open');
     $$('[data-chap]').forEach(b => b.onclick = () => { const body = $(`[data-chapbody="${CSS.escape(b.dataset.chap)}"]`); body.classList.toggle('hide'); b.setAttribute('aria-expanded', !body.classList.contains('hide')); });
     $('.curr').addEventListener('click', e => { const a = e.target.closest('.unit.lock'); if (a) { e.preventDefault(); toast(a.dataset.lock, 'warn'); } });
@@ -36,7 +36,7 @@ Views.learn = {
     if (info.locked && !staff) { $('#unit-body').innerHTML = `<div class="notice warn">${icon('lock')}<span>${esc(info.reason)}</span></div>`; return; }
     const body = $('#unit-body'); body.innerHTML = '<div class="skel" style="height:220px"></div>';
     let d = PC[cur.id];
-    try { if (!d) { d = await API.call('content.get', { id: cur.id }); PC[cur.id] = d; } } catch (e) { body.innerHTML = `<div class="notice err">${icon('warn')}<span>${esc(e.message)}</span></div>`; return; }
+    try { if (!d) { d = await API.call('content.get', { id: cur.id }); PC[cur.id] = d; } } catch (e) { body.innerHTML = `<div class="card empty">${icon('warn')}<p>${esc(e.message)}</p><button class="btn primary" id="u-retry">${icon('refresh', 'sm')} Coba lagi</button></div>`; const rb = $('#u-retry'); if (rb) rb.onclick = () => route(); return; }
     if (S.view !== 'learn' || (S.params[1] || cur.id) !== cur.id) return;
     const ctx = { course, cur, d, st, info, flat, idx, body, staff, go };
     const t = String(cur.type).toLowerCase();
@@ -97,13 +97,46 @@ const Player = {
       const s = $('#q-start'); if (s) s.onclick = () => start(s); const r = $('#q-rev'); if (r) r.onclick = async () => { r.classList.add('busy'); try { const x = await API.call('quiz.review', { content_id: cur.id }); review(x.review, x.score); } catch (e) { toast(e.message, 'err'); r.classList.remove('busy'); } }; };
     const start = async btn => {
       btn.classList.add('busy'); let q; try { q = await API.write('quiz.start', { content_id: cur.id }); } catch (e) { btn.classList.remove('busy'); return; }
-      const ans = {}; let left = q.seconds; PL.quiz = q;
-      body.innerHTML = `<div class="timer-pill" id="qt" role="timer">${mmss(left)}</div><p class="small muted">Jawab semua pertanyaan, lalu kirim. Terjawab: <b id="q-prog">0/${q.questions.length}</b></p>${q.questions.map((x, i) => `<div class="exam-q"><div class="q">${i + 1}. ${esc(x.question)}</div>${x.options.map((o, j) => `<label class="opt" data-q="${x.id}" data-o="${j}"><input type="radio" name="q${i}" style="width:auto"><span>${esc(o)}</span></label>`).join('')}</div>`).join('')}<div class="row" style="justify-content:flex-end"><button class="btn primary lg" id="q-sub">${icon('send', 'sm')} Kirim Jawaban</button></div>`;
-      $$('.opt', body).forEach(l => l.onclick = () => { const id = l.dataset.q; ans[id] = +l.dataset.o; $$(`.opt[data-q="${id}"]`, body).forEach(x => x.classList.toggle('sel', x === l)); $('#q-prog').textContent = Object.keys(ans).length + '/' + q.questions.length; });
+      const dKey = `lms_qdraft_${(S.user && S.user.email) || 'u'}_${cur.id}`;
+      const ans = {};
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(dKey) || '{}');
+        q.questions.forEach(x => { if (typeof saved[x.id] === 'number' && saved[x.id] >= 0 && saved[x.id] < x.options.length) ans[x.id] = saved[x.id]; });
+      } catch (e) {}
+      const saveDraft = () => { try { sessionStorage.setItem(dKey, JSON.stringify(ans)); } catch (e) {} };
+      const clearDraft = () => { try { sessionStorage.removeItem(dKey); } catch (e) {} };
+      let left = q.seconds; PL.quiz = q;
+      body.innerHTML = `<div class="q-head card flat mb"><div class="row between wrap"><div class="small muted">Terjawab: <b id="q-prog">${Object.keys(ans).length}/${q.questions.length}</b> soal</div><div class="timer-pill" id="qt" role="timer">${mmss(left)}</div></div>
+      <div class="q-nav" id="q-nav" aria-label="Navigator nomor soal">${q.questions.map((x, i) => `<button type="button" class="q-dot ${ans[x.id] !== undefined ? 'done' : ''}" data-jump="${i}" data-qid="${x.id}" aria-label="Soal ${i + 1}">${i + 1}</button>`).join('')}</div></div>
+      ${q.questions.map((x, i) => `<div class="exam-q" id="eq-${i}" data-eqid="${x.id}"><div class="q">${i + 1}. ${esc(x.question)}</div>${x.options.map((o, j) => `<label class="opt ${ans[x.id] === j ? 'sel' : ''}" data-q="${x.id}" data-o="${j}"><input type="radio" name="q${i}" ${ans[x.id] === j ? 'checked' : ''} style="width:auto"><span>${esc(o)}</span></label>`).join('')}</div>`).join('')}
+      <div class="card flat row between wrap mt"><span class="small muted" id="q-hint">Pastikan seluruh soal telah dijawab sebelum mengirim.</span><button class="btn primary lg" id="q-sub">${icon('send', 'sm')} Kirim Jawaban</button></div>`;
+      const syncNav = () => {
+        const n = Object.keys(ans).length;
+        $('#q-prog').textContent = n + '/' + q.questions.length;
+        $('#q-hint').textContent = n === q.questions.length ? 'Semua soal terjawab. Periksa kembali lalu kirim.' : `Masih ada ${q.questions.length - n} soal yang belum dijawab.`;
+      };
+      syncNav();
+      $$('[data-jump]', body).forEach(jb => jb.onclick = () => { const el = $('#eq-' + jb.dataset.jump, body); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      $$('.opt', body).forEach(l => l.onclick = () => {
+        const id = l.dataset.q; ans[id] = +l.dataset.o; saveDraft();
+        $$(`.opt[data-q="${id}"]`, body).forEach(x => x.classList.toggle('sel', x === l));
+        const dot = $(`.q-dot[data-qid="${id}"]`, body); if (dot) { dot.classList.add('done'); dot.classList.remove('miss'); }
+        syncNav();
+      });
       let sent = false; const submit = async (auto) => {
-        if (sent) return; if (!auto && Object.keys(ans).length < q.questions.length) { toast(`Harap jawab semua soal (${Object.keys(ans).length}/${q.questions.length})`, 'warn'); return; }
+        if (sent) return;
+        if (!auto && Object.keys(ans).length < q.questions.length) {
+          let firstMiss = null;
+          q.questions.forEach((x, i) => {
+            const miss = ans[x.id] === undefined;
+            const dot = $(`.q-dot[data-qid="${x.id}"]`, body); if (dot) dot.classList.toggle('miss', miss);
+            if (miss && firstMiss === null) firstMiss = i;
+          });
+          if (firstMiss !== null) { const el = $('#eq-' + firstMiss, body); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+          toast(`Harap jawab semua soal (${Object.keys(ans).length}/${q.questions.length})`, 'warn'); return;
+        }
         sent = true; stopTimers(); const b = $('#q-sub'); b && b.classList.add('busy');
-        try { const r = await API.write('quiz.submit', { content_id: cur.id, answers: ans }); result(r); } catch (e) { sent = false; b && b.classList.remove('busy'); toast(e.message, 'err'); if (e.code === 'LOCKED') intro(); }
+        try { const r = await API.write('quiz.submit', { content_id: cur.id, answers: ans }); clearDraft(); result(r); } catch (e) { sent = false; b && b.classList.remove('busy'); toast(e.message, 'err'); if (e.code === 'LOCKED') { clearDraft(); intro(); } }
       };
       $('#q-sub').onclick = () => submit(false);
       PL.tick = setInterval(() => { left--; const t = $('#qt'); if (t) { t.textContent = mmss(Math.max(0, left)); t.classList.toggle('low', left < 60); } if (left <= 0) submit(true); }, 1000);

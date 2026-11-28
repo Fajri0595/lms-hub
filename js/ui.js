@@ -17,7 +17,9 @@ const ICONS = {
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>', shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>', grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', max: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', send: '<path d="m22 2-11 11M22 2l-7 20-4-9-9-4z"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17v.5"/>',
   school: '<path d="m2 9 10-5 10 5-10 5zM6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5M22 9v6"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', flag: '<path d="M5 21V4m0 0h12l-2 4 2 4H5"/>', tv: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>', db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
-  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>', up: '<path d="M12 19V5m-6 6 6-6 6 6"/>', dn: '<path d="M12 5v14m-6-6 6 6 6-6"/>', history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>', up: '<path d="M12 19V5m-6 6 6-6 6 6"/>', dn: '<path d="M12 5v14m-6-6 6 6 6-6"/>', history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
 };
 const icon = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
@@ -41,10 +43,20 @@ function toast(msg, type = '', ms = 3800) {
   t.innerHTML = `${icon(type === 'err' ? 'warn' : type === 'ok' ? 'checkc' : 'bell', 'sm')}<span>${esc(msg)}</span>`; box.appendChild(t); setTimeout(() => t.remove(), ms);
 }
 function modal({ title, body, actions = [], wide = false, onClose } = {}) {
+  const opener = document.activeElement;
   const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
   bg.innerHTML = `<div class="modal ${wide ? 'wide' : ''}"><header><h3>${esc(title)}</h3><button class="iconbtn" data-x aria-label="Tutup">${icon('x')}</button></header><div class="body">${body}</div>${actions.length ? '<footer></footer>' : ''}</div>`;
-  const close = () => { bg.remove(); document.removeEventListener('keydown', key); onClose && onClose(); };
-  const key = e => { if (e.key === 'Escape') close(); }; document.addEventListener('keydown', key);
+  const close = () => { bg.remove(); document.removeEventListener('keydown', key); if (opener && opener.focus && document.contains(opener)) opener.focus(); onClose && onClose(); };
+  const key = e => {
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key === 'Tab') {
+      const f = $$('button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])', bg);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  };
+  document.addEventListener('keydown', key);
   bg.addEventListener('mousedown', e => { if (e.target === bg) close(); }); $('[data-x]', bg).onclick = close;
   const foot = $('footer', bg), api = { el: bg, close, $: s => $(s, bg), $$: s => $$(s, bg) };
   actions.forEach(a => {
@@ -52,7 +64,7 @@ function modal({ title, body, actions = [], wide = false, onClose } = {}) {
     b.onclick = async () => { if (a.close) return close(); b.classList.add('busy'); try { const r = await a.run(api); if (r !== false) close(); } catch (e) { toast(e.message, 'err'); } finally { b.classList.remove('busy'); } };
     foot.appendChild(b);
   });
-  document.body.appendChild(bg); const f = $('input,select,textarea', bg); f && f.focus(); return api;
+  document.body.appendChild(bg); const f = $('input,select,textarea,button', bg); f && f.focus(); return api;
 }
 const confirmBox = (msg, ok = 'Ya, lanjutkan', danger = true) => new Promise(res => { let done = false; const m = modal({ title: 'Konfirmasi', body: `<p>${msg}</p>`, onClose: () => !done && res(false), actions: [{ label: 'Batal', close: 1 }, { label: ok, cls: danger ? 'danger' : 'primary', run: async () => { done = true; res(true); } }] }); });
 /** tombol sibuk otomatis */

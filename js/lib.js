@@ -4,6 +4,7 @@ const L = {
   isTask: t => ['tugas', 'tugas_drive', 'tugas_zoom'].includes(String(t).toLowerCase()),
   typeLabel: t => ({ pre_exam: 'Pre-Exam', materi: 'Materi', video: 'Video', kuis_popup: 'Kuis Popup', evaluasi: 'Evaluasi', post_exam: 'Post-Exam', tugas: 'Tugas', tugas_drive: 'Tugas Google Drive', tugas_zoom: 'Tugas Zoom', refleksi: 'Refleksi', sertifikat: 'Sertifikat', kaidah: 'Kaidah', latihan: 'Latihan', kuis: 'Kuis' }[String(t).toLowerCase()] || t),
   typeIcon: t => { t = String(t).toLowerCase(); return L.isQuiz(t) ? 'checksq' : L.isTask(t) ? (t === 'tugas_zoom' ? 'video' : 'upload') : ({ video: 'play', sertifikat: 'award', refleksi: 'edit' }[t] || 'file'); },
+  typeTax: t => { t = String(t).toLowerCase(); if (t === 'video') return 'video'; if (t === 'kaidah') return 'kaidah'; if (t === 'latihan') return 'latihan'; if (L.isQuiz(t)) return 'kuis'; if (L.isTask(t)) return 'tugas'; if (t === 'refleksi' || t === 'sertifikat') return 'kaidah'; return 'materi'; },
   progMap(courseId) { const m = {}; D.progress().filter(p => p.course_id === courseId && (S.user.role !== 'student' || true)).forEach(p => { m[p.content_id] = p; }); return m; },
   /** Status unit untuk siswa (cermin Learn.status server) */
   status(courseId) {

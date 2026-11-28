@@ -64,10 +64,11 @@ API.flush = async function () {
   } catch (e) { items.forEach(it => this.call(it.a, it.p).then(it.resolve, it.reject)); }
 };
 
-/* SWR sederhana: tampilkan cache lokal, segarkan di belakang layar, panggil render bila berubah */
+/* SWR sederhana: tampilkan cache lokal per-pengguna (aman untuk perangkat bersama), segarkan di latar */
 const SWR = {
-  get(k) { try { return JSON.parse(localStorage.getItem('swr_' + k)); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem('swr_' + k, JSON.stringify(v)); } catch (e) {} },
+  _k(k) { const u = (window.S && S.user && S.user.email) ? S.user.email : 'anon'; return 'swr:v2:' + u + ':' + k; },
+  get(k) { try { return JSON.parse(localStorage.getItem(this._k(k))); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(this._k(k), JSON.stringify(v)); } catch (e) {} },
   async load(k, fetcher, onData, ttl = 20000) {
     const c = this.get(k); let shown = false;
     if (c) { onData(c.v, true); shown = true; if (Date.now() - c.t < ttl) return c.v; }
@@ -79,5 +80,5 @@ const SWR = {
       this.set(k, { t: Date.now(), v }); return v;
     } catch (e) { if (!shown) throw e; return c.v; }
   },
-  clear() { try { Object.keys(localStorage).filter(k => k.startsWith('swr_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  clear() { try { Object.keys(localStorage).filter(k => k.startsWith('swr_') || k.startsWith('swr:')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 };

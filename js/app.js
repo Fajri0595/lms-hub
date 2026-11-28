@@ -1,7 +1,14 @@
 /* app.js — state, sesi Google, shell per peran, router hash, sinkron latar belakang */
-const S = { user: null, boot: null, view: null, params: [], pollT: null };
+const S = { user: null, boot: null, view: null, params: [], pollT: null, lastSync: 0 };
+window.S = S;
 const Views = {};
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+function applyTheme(t) {
+  const dark = t === 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const b = $('#btn-theme'); if (b) { b.innerHTML = icon(dark ? 'sun' : 'moon'); b.title = dark ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'; b.setAttribute('aria-label', b.title); }
+}
+applyTheme(LS.get('lms_theme') || 'light');
 
 /* ---------- akses data (semua dari boot di memori → klik antar menu instan) ---------- */
 const D = {
@@ -88,28 +95,42 @@ const NAV = {
   student: [['Peserta Didik', [['dash', 'Ruang Belajar', 'school'], ['tasks', 'Tugas & Jadwal Zoom', 'cal'], ['progress', 'Capaian Belajar', 'award']]]]
 };
 function renderShell() {
-  const u = S.user, cfg = D.cfg(), nav = NAV[u.role];
-  $('#app').innerHTML = `<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><img src="icons/icon.svg" alt=""><div><b>${esc(cfg.nama_lembaga || 'LMS HUB')}</b><small>LMS Interaktif</small></div></div>
+  const u = S.user, cfg = D.cfg(), nav = NAV[u.role], dark = document.documentElement.dataset.theme === 'dark';
+  const studentNav = u.role === 'student' ? `<nav class="bnav" aria-label="Navigasi bawah">${nav[0][1].map(i => `<a href="#/${i[0]}" data-bnav="${i[0]}">${icon(i[2])}<span>${i[1]}</span></a>`).join('')}</nav>` : '';
+  document.body.classList.toggle('has-bnav', u.role === 'student');
+  $('#app').innerHTML = `<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><img src="icons/icon.svg" width="40" height="40" alt=""><div><b>${esc(cfg.nama_lembaga || 'LMS HUB')}</b><small>LMS Interaktif</small></div></div>
   <nav class="nav" aria-label="Menu utama">${nav.map(g => `<h6>${g[0]}</h6>${g[1].map(i => `<a href="#/${i[0]}" data-nav="${i[0]}">${icon(i[2])}<span>${i[1]}</span>${i[0] === 'approvals' ? '<span class="cnt hide" id="cnt-appr"></span>' : ''}</a>`).join('')}`).join('')}</nav>
   <div class="me">${avatar(u.name)}<div class="grow"><b class="small trunc" style="display:block">${esc(u.name)}</b><span class="xs muted">${roleLabel(u.role)}${u.subject && u.role === 'educator' ? ' · ' + esc(u.subject) : ''}</span></div><button class="iconbtn" id="btn-logout" title="Keluar" aria-label="Keluar">${icon('out')}</button></div></aside><div class="scrim" id="scrim"></div>
-  <div class="main"><div id="offline" class="offline-bar hide">Anda sedang offline — menampilkan data tersimpan.</div><header class="topbar"><button class="iconbtn menu-btn" id="btn-menu" aria-label="Menu">${icon('menu')}</button><div class="crumb"><span class="muted">${esc(cfg.nama_lembaga || 'LMS HUB')} /</span> <b id="crumb">Ikhtisar</b></div><div class="grow"></div>
-  <div class="search"><span>${icon('search', 'sm')}</span><input type="search" id="gsearch" placeholder="Cari course, siswa…  (Ctrl K)" aria-label="Pencarian cepat"></div><span class="sync" id="sync" title="Status sinkronisasi"><i></i><span>Tersinkron</span></span>
-  <span class="badge ${u.role === 'admin' ? 'navy' : u.role === 'educator' ? 'teal' : 'info'} nowrap">${roleLabel(u.role)}</span><button class="iconbtn" id="btn-ifp" title="Mode layar interaktif (IFP)" aria-label="Mode IFP">${icon('tv')}</button></header>
-  <main class="page" id="view" tabindex="-1"></main></div></div>`;
+  <div class="main"><div id="offline" class="offline-bar hide">Anda sedang offline, menampilkan data tersimpan.</div><header class="topbar"><button class="iconbtn menu-btn" id="btn-menu" aria-label="Menu">${icon('menu')}</button><div class="crumb"><span class="muted">${esc(cfg.nama_lembaga || 'LMS HUB')} /</span> <b id="crumb">Ikhtisar</b></div><div class="grow"></div>
+  <div class="search"><span>${icon('search', 'sm')}</span><input type="search" id="gsearch" placeholder="Cari course, siswa…  (Ctrl K)" aria-label="Pencarian cepat"></div>
+  <button class="iconbtn msearch-btn" id="btn-msearch" title="Cari cepat" aria-label="Cari cepat">${icon('search')}</button>
+  <button class="sync" id="sync" type="button" title="Klik untuk menyegarkan data"><i></i><span>Tersinkron</span></button>
+  <span class="badge ${u.role === 'admin' ? 'navy' : u.role === 'educator' ? 'teal' : 'info'} nowrap">${roleLabel(u.role)}</span>
+  <button class="iconbtn" id="btn-theme" title="${dark ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}" aria-label="${dark ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}">${icon(dark ? 'sun' : 'moon')}</button>
+  <button class="iconbtn" id="btn-ifp" title="Mode layar interaktif (IFP)" aria-label="Mode IFP">${icon('tv')}</button></header>
+  <main class="page" id="view" tabindex="-1"></main>${studentNav}</div></div>`;
   $('#btn-logout').onclick = () => logout();
   $('#btn-menu').onclick = () => document.body.classList.toggle('nav-open'); $('#scrim').onclick = () => document.body.classList.remove('nav-open');
   $('#btn-ifp').onclick = () => { const on = document.body.classList.toggle('ifp-mode'); LS.set('lms_ifp', on); };
+  $('#btn-theme').onclick = () => { const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; LS.set('lms_theme', next); applyTheme(next); };
+  $('#btn-msearch').onclick = () => { const m = modal({ title: 'Pencarian cepat', body: `<div class="search"><span>${icon('search', 'sm')}</span><input type="search" id="ms-q" placeholder="Ketik nama course atau siswa…"></div><div id="ms-r" class="mt"></div>`, actions: [{ label: 'Tutup', close: 1 }] }); const draw = () => { const q = m.$('#ms-q').value.trim().toLowerCase(); const hits = q ? collectSearchHits(q) : []; m.$('#ms-r').innerHTML = !q ? '<p class="small muted">Ketik kata kunci untuk mencari.</p>' : hits.length ? hits.slice(0, 12).map(h => `<a class="row" style="padding:.6rem;border-radius:8px;text-decoration:none;color:inherit" href="${h[2]}" data-close>${icon(h[0])}<div class="grow"><b>${esc(h[1])}</b><div class="xs muted">${esc(h[3])}</div></div>${icon('chevr', 'sm')}</a>`).join('') : '<div class="empty">Tidak ada hasil.</div>'; $$('[data-close]', m.el).forEach(a => a.addEventListener('click', () => m.close())); }; draw(); m.$('#ms-q').addEventListener('input', debounce(draw, 150)); };
+  $('#sync').onclick = () => refreshBoot(true);
   document.body.classList.toggle('ifp-mode', !!LS.get('lms_ifp'));
   $('#gsearch').addEventListener('input', debounce(e => globalSearch(e.target.value), 150)); $('#gsearch').addEventListener('keydown', e => { if (e.key === 'Escape') { e.target.value = ''; globalSearch(''); } });
   updateBadges();
+}
+function collectSearchHits(q) {
+  const hits = [];
+  D.courses().forEach(c => { if ((c.title + c.author_name).toLowerCase().includes(q)) hits.push(['book', c.title, isStaff() ? '#/course/' + c.id : '#/learn/' + c.id, 'Course']); });
+  if (isStaff()) D.students().forEach(s => { if ((s.name + s.email + (s.class_name || '')).toLowerCase().includes(q)) hits.push(['user', s.name, '#/users', 'Siswa · ' + (s.class_name || '')]); });
+  return hits;
 }
 function updateBadges() {
   const el = $('#cnt-appr'); if (!el) return; const n = isStaff() ? D.pending() : 0; el.textContent = n; el.classList.toggle('hide', !n);
 }
 function globalSearch(q) {
   q = q.trim().toLowerCase(); if (!q) return;
-  const hits = []; D.courses().forEach(c => { if ((c.title + c.author_name).toLowerCase().includes(q)) hits.push(['book', c.title, isStaff() ? '#/course/' + c.id : '#/learn/' + c.id, 'Course']); });
-  if (isStaff()) D.students().forEach(s => { if ((s.name + s.email + (s.class_name || '')).toLowerCase().includes(q)) hits.push(['user', s.name, '#/users', 'Siswa · ' + (s.class_name || '')]); });
+  const hits = collectSearchHits(q);
   const m = modal({ title: 'Hasil pencarian “' + q + '”', body: hits.length ? hits.slice(0, 12).map(h => `<a class="row" style="padding:.6rem;border-radius:8px;text-decoration:none;color:inherit" href="${h[2]}" data-close>${icon(h[0])}<div class="grow"><b>${esc(h[1])}</b><div class="xs muted">${esc(h[3])}</div></div>${icon('chevr', 'sm')}</a>`).join('') : '<div class="empty">Tidak ada hasil.</div>', actions: [{ label: 'Tutup', close: 1 }] });
   $$('[data-close]', m.el).forEach(a => a.addEventListener('click', () => m.close()));
 }
@@ -128,6 +149,7 @@ function route() {
   document.body.classList.remove('nav-open', 'curr-open', 'print-cert');
   S.view = name; S.params = parts.slice(1); const tok = ++ROUTE_TOK;
   $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === name || (name === 'course' && a.dataset.nav === 'courses') || (name === 'learn' && a.dataset.nav === 'dash')));
+  $$('.bnav a').forEach(a => a.classList.toggle('on', a.dataset.bnav === name || (name === 'learn' && a.dataset.bnav === 'dash') || (name === 'cert' && a.dataset.bnav === 'progress')));
   const v = $('#view'); v.innerHTML = ''; v.className = 'page view-enter'; $('#crumb').textContent = Views[name].title || '';
   const out = Views[name].render(v, S.params); if (out && out.then) out.catch(e => { if (tok === ROUTE_TOK) v.innerHTML = `<div class="card empty">${icon('warn')}<p>${esc(e.message)}</p><button class="btn" onclick="route()">Muat ulang</button></div>`; });
   window.scrollTo(0, 0); const ti = Views[name].title; document.title = (ti ? ti + ' · ' : '') + (D.cfg().nama_lembaga || 'LMS HUB');
@@ -138,9 +160,11 @@ function rerender() { if (S.user && Views[S.view] && $('#view')) { const v = $('
 /* ---------- sinkron latar belakang (boot) ---------- */
 function setSync(st) { const s = $('#sync'); if (!s) return; s.className = 'sync ' + (st === 'busy' ? 'busy' : st === 'off' ? 'off' : ''); s.lastChild.textContent = st === 'busy' ? 'Menyinkronkan…' : st === 'off' ? 'Offline' : 'Tersinkron'; }
 async function refreshBoot(force) {
-  if (!S.user || (document.hidden && !force)) return; const ep = API.epoch; setSync('busy');
+  if (!S.user || (document.hidden && !force)) return;
+  const ep = API.epoch; setSync('busy');
   try {
     const d = await API.call('auth.me', {}, { retry: 0, timeout: 20000 });
+    S.lastSync = Date.now();
     if (ep !== API.epoch) { setSync(); return; }                       // ada aksi tulis berjalan: lewati agar tidak menimpa
     S.user = d.user; const changed = JSON.stringify(d.boot.progress) + JSON.stringify(d.boot.submissions) + JSON.stringify(d.boot.courses) + JSON.stringify(d.boot.outlines) + JSON.stringify(d.boot.profiles || d.boot.students) !== JSON.stringify((S.boot.progress)) + JSON.stringify(S.boot.submissions) + JSON.stringify(S.boot.courses) + JSON.stringify(S.boot.outlines) + JSON.stringify(S.boot.profiles || S.boot.students);
     S.boot = d.boot; saveSession(); updateBadges(); setSync();
@@ -149,10 +173,17 @@ async function refreshBoot(force) {
   } catch (e) { setSync(e.code === 'NETWORK' ? 'off' : ''); }
 }
 document.addEventListener('lms:online', e => { const o = $('#offline'); if (o) o.classList.toggle('hide', e.detail); setSync(e.detail ? '' : 'off'); if (e.detail) refreshBoot(true); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBoot(true); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && S.user) {
+    const minGap = S.user.role === 'student' ? 120000 : 30000;
+    if (Date.now() - S.lastSync >= minGap) refreshBoot(true);
+  }
+});
 function startApp() {
   renderShell(); if (!location.hash || location.hash === '#/login') location.replace('#/dash'); route();
-  clearInterval(S.pollT); S.pollT = setInterval(refreshBoot, S.user.role === 'student' ? 60000 : 40000);
+  clearInterval(S.pollT);
+  // Hemat kuota konkurensi GAS: polling berkala hanya untuk staf di layar pantau, siswa cukup sinkron saat tab aktif / klik indikator
+  if (isStaff()) S.pollT = setInterval(() => { if (!document.hidden && ['dash', 'approvals'].includes(S.view)) refreshBoot(); }, 45000);
 }
 
 /* ---------- boot aplikasi ---------- */
