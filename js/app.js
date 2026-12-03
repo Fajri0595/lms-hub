@@ -53,25 +53,65 @@ function loadGIS() {
   });
 }
 async function showLogin(msg) {
-  document.body.classList.remove('nav-open'); const root = $('#app');
+  document.body.classList.remove('nav-open', 'has-bnav'); const root = $('#app');
   if (!API.configured()) { root.innerHTML = `<div class="login-wrap"><div class="card" style="max-width:560px"><h2>Konfigurasi belum lengkap</h2><p class="muted">Buka <b>js/config.js</b> lalu isi <code>GAS_URL</code> dengan URL Web App Google Apps Script Anda (berakhiran <code>/exec</code>). Lihat panduan instalasi.</p></div></div>`; return; }
-  const cfgc = LS.get('lms_pub') || {};
-  const feats = [['tv', 'Siap Layar Interaktif (IFP)', 'Mode tampilan besar untuk ruang kelas.'], ['lock', 'Kurikulum Berjenjang', 'Penguncian materi & gerbang bab oleh Tutor.'], ['shield', 'Evaluasi KKM Tervalidasi Server', 'Kuis dinilai di server, kunci jawaban aman.'], ['file', 'Laporan & Sertifikat PDF + QR', 'Dokumen resmi dengan verifikasi keaslian.']];
-  root.innerHTML = `<div class="login-wrap view-enter"><div class="login"><div class="l"><div><div class="row" style="margin-bottom:1.5rem"><img src="icons/icon.svg" width="48" height="48" alt=""><div><h2 id="lg-name" style="font-size:1.3rem">${esc(cfgc.app || 'LMS HUB')}</h2><small style="color:var(--secondary-fixed);letter-spacing:.1em;text-transform:uppercase;font-weight:600;font-size:.7rem">Platform Akademik Terpadu</small></div></div><h2 style="font-size:1.5rem;margin-bottom:1rem">Ekosistem Evaluasi &amp; Pembelajaran Berstandar</h2>${feats.map(f => `<div class="feat">${icon(f[0])}<div><b>${f[1]}</b><small>${f[2]}</small></div></div>`).join('')}</div><small style="color:#b9cdf0">Terkoneksi Google Workspace · Versi 1.0</small></div>
-  <div class="r"><small class="muted" style="letter-spacing:.1em;font-weight:700">PORTAL OTENTIKASI</small><h2 style="margin:.2rem 0 .3rem">Masuk</h2><p class="muted small">Akses akun terverifikasi Anda untuk memulai sesi pembelajaran.</p>
-  <div class="small" style="font-weight:600">Pilih Peran Akun</div><div class="roles" id="roles">${[['student', 'Peserta Didik', 'school'], ['educator', 'Tutor', 'book'], ['admin', 'Admin', 'shield']].map(r => `<button data-r="${r[0]}" class="${LOGIN_ROLE === r[0] ? 'on' : ''}">${icon(r[2])}${r[1]}</button>`).join('')}</div>
-  <div id="login-msg">${msg ? `<div class="notice err mb" role="alert">${icon('warn', 'sm')}<span>${esc(msg)}</span></div>` : ''}</div>
-  <div id="gbtn" style="min-height:44px;display:flex;justify-content:center"><div class="skel" style="width:260px;height:44px"></div></div>
-  <div class="notice mt">${icon('shield', 'sm')}<span>Gunakan email Google yang didaftarkan Administrator. <b>Pendaftaran mandiri ditiadakan.</b></span></div>
-  <div id="emerg"></div></div></div></div>`;
-  $$('#roles button').forEach(b => b.onclick = () => { setLoginRole(b.dataset.r, true); LS.set('lms_role', LOGIN_ROLE); });
+  const cfgc = LS.get('lms_pub') || {}, dark = document.documentElement.dataset.theme === 'dark';
+  const appName = cfgc.app || 'LMS HUB', tagline = cfgc.tagline || 'Pusat pembelajaran terpadu';
+  const pillars = [
+    ['01', 'Kurikulum Berjenjang', 'Materi, video, teks Arab RTL, dan gerbang persetujuan Tutor dalam satu alur terarah.'],
+    ['02', 'Evaluasi Tervalidasi Server', 'Kuis diacak dan dinilai di server sesuai KKM dengan kunci jawaban terlindungi.'],
+    ['03', 'Siap Kelas IFP & Sertifikat QR', 'Tampilan layar besar untuk ruang kelas serta sertifikat resmi berverifikasi QR.']
+  ];
+  root.innerHTML = `<div class="login-shell view-enter">
+    <section class="login-brand" aria-label="Informasi platform">
+      <div class="lb-top">
+        <img src="icons/icon.svg" width="44" height="44" alt="">
+        <div>
+          <strong id="lg-name" class="serif">${esc(appName)}</strong>
+          <span id="lg-tag">${esc(tagline)}</span>
+        </div>
+      </div>
+      <div class="lb-mid">
+        <div class="lb-rule" aria-hidden="true"></div>
+        <h2>Pembelajaran terstruktur, evaluasi terjaga, siap di setiap perangkat.</h2>
+        <ol class="lb-list">${pillars.map(p => `<li><span class="mono lb-num">${p[0]}</span><div><b>${p[1]}</b><p>${p[2]}</p></div></li>`).join('')}</ol>
+      </div>
+      <div class="lb-foot">Terkoneksi Google Workspace · Versi ${esc(cfgc.v || '1.0.1')}</div>
+    </section>
+    <main class="login-pane">
+      <div class="lp-bar">
+        <div class="lg-mbrand"><img src="icons/icon.svg" width="34" height="34" alt=""><strong id="lg-mname" class="serif">${esc(appName)}</strong></div>
+        <button class="iconbtn" id="lg-theme" type="button" title="${dark ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}" aria-label="${dark ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}">${icon(dark ? 'sun' : 'moon')}</button>
+      </div>
+      <div class="lp-box">
+        <div class="lp-head">
+          <h1>Selamat datang</h1>
+          <p class="muted">Masuk menggunakan akun Google yang telah terdaftar untuk melanjutkan sesi Anda.</p>
+        </div>
+        <div class="lp-field">
+          <div class="lp-lbl">Masuk sebagai</div>
+          <div class="roles" id="roles" role="tablist" aria-label="Pilih peran akun">${[['student', 'Siswa', 'school'], ['educator', 'Tutor', 'book'], ['admin', 'Admin', 'shield']].map(r => `<button type="button" role="tab" aria-selected="${LOGIN_ROLE === r[0]}" data-r="${r[0]}" class="${LOGIN_ROLE === r[0] ? 'on' : ''}">${icon(r[2], 'sm')}<span>${r[1]}</span></button>`).join('')}</div>
+        </div>
+        <div id="login-msg">${msg ? `<div class="notice err mb" role="alert">${icon('warn', 'sm')}<span>${esc(msg)}</span></div>` : ''}</div>
+        <div class="gbtn-stage" id="gbtn"><div class="skel" style="width:100%;max-width:320px;height:44px;border-radius:999px"></div></div>
+        <div class="lp-note">${icon('shield', 'sm')}<span>Hanya email Google yang didaftarkan Administrator yang dapat mengakses aplikasi ini.</span></div>
+        <div id="emerg"></div>
+      </div>
+      <div class="lp-foot xs muted">Akses terenkripsi · Sesi tervalidasi server</div>
+    </main>
+  </div>`;
+  $('#lg-theme').onclick = () => { const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; LS.set('lms_theme', next); applyTheme(next); const b = $('#lg-theme'); if (b) { b.innerHTML = icon(next === 'dark' ? 'sun' : 'moon'); b.title = next === 'dark' ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'; b.setAttribute('aria-label', b.title); } };
+  $$('#roles button').forEach(b => b.onclick = () => { setLoginRole(b.dataset.r, true); $$('#roles button').forEach(x => x.setAttribute('aria-selected', x === b)); LS.set('lms_role', LOGIN_ROLE); });
   ROLE_PICKED = false;
   try {
-    const pub = await API.call('auth.config', {}); LS.set('lms_pub', pub); if ($('#lg-name')) $('#lg-name').textContent = pub.app;
-    if (pub.hasAdmin === false && !ROLE_PICKED) setLoginRole('admin', false);
+    const pub = await API.call('auth.config', {}); LS.set('lms_pub', pub);
+    if ($('#lg-name')) $('#lg-name').textContent = pub.app;
+    if ($('#lg-mname')) $('#lg-mname').textContent = pub.app;
+    if ($('#lg-tag') && pub.tagline) $('#lg-tag').textContent = pub.tagline;
+    if (pub.hasAdmin === false && !ROLE_PICKED) { setLoginRole('admin', false); $$('#roles button').forEach(x => x.setAttribute('aria-selected', x.dataset.r === 'admin')); }
     await loadGIS(); if (!pub.clientId) throw new Error('Google Client ID belum diisi di Script Properties (lihat panduan).');
     google.accounts.id.initialize({ client_id: pub.clientId, callback: onCredential, auto_select: false, ux_mode: 'popup' });
-    $('#gbtn').innerHTML = ''; google.accounts.id.renderButton($('#gbtn'), { theme: 'outline', size: 'large', width: 300, text: 'signin_with', shape: 'pill', logo_alignment: 'left', locale: 'id' });
+    $('#gbtn').innerHTML = ''; google.accounts.id.renderButton($('#gbtn'), { theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', width: 320, text: 'signin_with', shape: 'pill', logo_alignment: 'left', locale: 'id' });
     if (pub.emergency) { $('#emerg').innerHTML = `<p class="small muted ta-r mt"><a href="#" id="em-link">Akses darurat Admin</a></p>`; $('#em-link').onclick = e => { e.preventDefault(); emergencyModal(); }; }
   } catch (e) { $('#gbtn').innerHTML = `<div class="notice err w100">${icon('warn', 'sm')}<span>${esc(e.message)} <a href="#" id="retry">Coba lagi</a></span></div>`; const r = $('#retry'); if (r) r.onclick = ev => { ev.preventDefault(); showLogin(); }; }
 }
